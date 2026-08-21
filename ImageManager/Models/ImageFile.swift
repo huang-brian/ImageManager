@@ -58,7 +58,7 @@ struct ParsedDate {
 
 /// Core model for a single image file found during scanning.
 /// Marked as ObservableObject so thumbnail loads trigger SwiftUI updates.
-final class ImageFile: ObservableObject, Identifiable {
+final class ImageFile: ObservableObject, Identifiable, @unchecked Sendable {
     let id = UUID()
     let url: URL
     let filename: String

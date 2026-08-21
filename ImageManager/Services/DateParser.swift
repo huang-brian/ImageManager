@@ -28,16 +28,16 @@ struct DateParser {
     static func parse(filename: String) -> ParsedDate? {
         let stem = fileStem(filename)
 
-        return p1_YYMMDD(stem)
-            ?? p2_YYYYMMDD(stem)
-            ?? p3_YYYYsepMMsepDD("-", stem)
-            ?? p4_YYYYsepMMsepDD("_", stem)
-            ?? p5_YYYYsepMMsepDD(" ", stem)
-            ?? p6_YYYYMonthNameD(stem)
-            ?? p7_DMonthNameYYYY(stem)
-            ?? p8_MonthNameDYYYY(stem)
-            ?? p9_YYYYMM(stem)
-            ?? p10_YYYYonly(stem)
+        if let d = p1_YYMMDD(stem)            { return d }
+        if let d = p2_YYYYMMDD(stem)          { return d }
+        if let d = p3_YYYYsepMMsepDD("-", stem) { return d }
+        if let d = p4_YYYYsepMMsepDD("_", stem) { return d }
+        if let d = p5_YYYYsepMMsepDD(" ", stem) { return d }
+        if let d = p6_YYYYMonthNameD(stem)    { return d }
+        if let d = p7_DMonthNameYYYY(stem)    { return d }
+        if let d = p8_MonthNameDYYYY(stem)    { return d }
+        if let d = p9_YYYYMM(stem)            { return d }
+        return p10_YYYYonly(stem)
     }
 
     // MARK: - Conflict detection
