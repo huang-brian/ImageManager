@@ -9,6 +9,7 @@ struct ImageManager: App {
             ContentView()
                 .environmentObject(library)
                 .frame(minWidth: 960, minHeight: 640)
+                .task { library.restoreSessionIfNeeded() }
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
@@ -27,13 +28,33 @@ struct ImageManager: App {
             }
 
             CommandGroup(after: .pasteboard) {
-                Button("Select All") { library.selectAll() }
+                Button("Select All") { library.handleSelectAllShortcut() }
                     .keyboardShortcut("a", modifiers: .command)
                     .disabled(library.filteredFiles.isEmpty)
 
                 Button("Deselect All") { library.deselectAll() }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
                     .disabled(library.selectedIDs.isEmpty)
+
+                Divider()
+
+                Button(library.isSelectMode ? "Exit Select Mode" : "Enter Select Mode") {
+                    library.isSelectMode.toggle()
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(library.allFiles.isEmpty)
+            }
+
+            CommandGroup(after: .toolbar) {
+                Button("Toggle Inspector") {
+                    // Handled via AppStorage in ContentView; post notification
+                    let current = UserDefaults.standard.bool(forKey: "showInspector")
+                    // Default is true when missing, so flip accordingly
+                    let hasKey = UserDefaults.standard.object(forKey: "showInspector") != nil
+                    let effectiveCurrent = hasKey ? current : true
+                    UserDefaults.standard.set(!effectiveCurrent, forKey: "showInspector")
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
             }
         }
     }

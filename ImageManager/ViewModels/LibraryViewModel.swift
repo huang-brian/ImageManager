@@ -54,18 +54,35 @@ final class LibraryViewModel: ObservableObject {
     @Published var availableYears:  [Int] = []
     @Published var availableMonths: [Int] = []
 
-    // ── Selection ──────────────────────────────────────────────────────
+    // ── Selection + Focus (Browse vs Select mode) ──────────────────────
     @Published var selectedIDs: Set<UUID> = []
+    @Published var focusedID: UUID? = nil
+    @Published var isSelectMode: Bool = false
+    /// Anchor for Shift+Click range selection (in filteredFiles order)
+    @Published var lastAnchorID: UUID? = nil
 
     var selectedFiles: [ImageFile] { allFiles.filter { selectedIDs.contains($0.id) } }
+    var focusedFile: ImageFile? { allFiles.first { $0.id == focusedID } }
     var conflictCount: Int         { allFiles.filter { $0.hasConflict }.count }
 
     // ── Internals ──────────────────────────────────────────────────────
     private var scanTask:        Task<Void, Never>?
     private let scanner          = FileScanner()
     private let thumbnailQueue   = DispatchQueue(label: "app.thumbnails",
-                                                  qos: .userInitiated,
-                                                  attributes: .concurrent)
+                                                   qos: .userInitiated,
+                                                   attributes: .concurrent)
+    private var hasRestoredSession = false
+
+    // MARK: - Session restore
+
+    func restoreSessionIfNeeded() {
+        guard !hasRestoredSession else { return }
+        hasRestoredSession = true
+        if let url = SessionStore.resolveBookmark() {
+            rootURL = url
+            Task { await rescan() }
+        }
+    }
 
     // MARK: - Folder selection
 
@@ -79,6 +96,7 @@ final class LibraryViewModel: ObservableObject {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
         rootURL = url
+        SessionStore.saveBookmark(for: url)
         Task { await rescan() }
     }
 
@@ -92,6 +110,8 @@ final class LibraryViewModel: ObservableObject {
         allFiles      = []
         filteredFiles = []
         selectedIDs   = []
+        focusedID     = nil
+        lastAnchorID  = nil
         isScanning    = true
 
         scanTask = Task {
@@ -283,6 +303,10 @@ final class LibraryViewModel: ObservableObject {
         }
 
         filteredFiles = result
+        // Clean up focused/anchor if no longer visible
+        if let fid = focusedID, !filteredFiles.contains(where: { $0.id == fid }) {
+            // Keep focusedID even if filtered out (inspector can still show), but clear anchor
+        }
     }
 
     private func refreshAvailableYears() {
@@ -292,12 +316,125 @@ final class LibraryViewModel: ObservableObject {
         availableMonths = months.sorted()
     }
 
-    // MARK: - Selection
+    // MARK: - Selection (Select mode)
 
-    func selectAll()                    { selectedIDs = Set(filteredFiles.map { $0.id }) }
-    func deselectAll()                  { selectedIDs = [] }
+    func selectAll() {
+        selectedIDs = Set(filteredFiles.map { $0.id })
+        if !filteredFiles.isEmpty {
+            // Anchor to first for shift behavior
+            lastAnchorID = filteredFiles.first?.id
+        }
+    }
+
+    func deselectAll() {
+        selectedIDs = []
+        lastAnchorID = focusedID
+    }
+
     func toggleSelection(_ file: ImageFile) {
         if selectedIDs.contains(file.id) { selectedIDs.remove(file.id) }
         else                             { selectedIDs.insert(file.id) }
+        lastAnchorID = file.id
+    }
+
+    func selectOnly(_ file: ImageFile) {
+        selectedIDs = [file.id]
+        focusedID = file.id
+        lastAnchorID = file.id
+    }
+
+    /// Focus without mutating selection (Browse mode)
+    func focus(_ file: ImageFile) {
+        focusedID = file.id
+        lastAnchorID = file.id
+    }
+
+    /// Range select between anchor and target (inclusive) in filteredFiles order
+    func selectRange(to target: ImageFile) {
+        guard let anchorID = lastAnchorID,
+              let anchorIdx = filteredFiles.firstIndex(where: { $0.id == anchorID }),
+              let targetIdx = filteredFiles.firstIndex(where: { $0.id == target.id })
+        else {
+            // No anchor: behave like selectOnly
+            selectOnly(target)
+            return
+        }
+        let lo = min(anchorIdx, targetIdx)
+        let hi = max(anchorIdx, targetIdx)
+        let rangeIDs = filteredFiles[lo...hi].map { $0.id }
+        selectedIDs.formUnion(rangeIDs)
+        focusedID = target.id
+    }
+
+    /// Central click handler — call from views with current modifier flags
+    func handleClick(on file: ImageFile, shift: Bool, cmd: Bool) {
+        // Shift takes precedence
+        if isSelectMode {
+            if shift {
+                selectRange(to: file)
+            } else if cmd {
+                // Cmd toggles
+                toggleSelection(file)
+                focusedID = file.id
+            } else {
+                // Plain click in Select mode: exclusive select
+                selectOnly(file)
+            }
+        } else {
+            // Browse mode: modifiers can still do selection without entering mode
+            if shift {
+                // If no selection yet, treat as range from focused/anchor
+                if selectedIDs.isEmpty, focusedID != nil {
+                    isSelectMode = true
+                    selectRange(to: file)
+                } else if !selectedIDs.isEmpty {
+                    isSelectMode = true
+                    selectRange(to: file)
+                } else {
+                    focus(file)
+                }
+            } else if cmd {
+                // Cmd+click in Browse: start selection
+                isSelectMode = true
+                toggleSelection(file)
+                focusedID = file.id
+            } else {
+                focus(file)
+            }
+        }
+    }
+
+    /// Keyboard navigation: move focus by offset in filteredFiles order
+    func moveFocus(by offset: Int, extendSelection: Bool) {
+        guard !filteredFiles.isEmpty else { return }
+        let currentIdx: Int
+        if let fid = focusedID, let idx = filteredFiles.firstIndex(where: { $0.id == fid }) {
+            currentIdx = idx
+        } else {
+            currentIdx = 0
+            focusedID = filteredFiles[0].id
+            lastAnchorID = focusedID
+            if isSelectMode && extendSelection { selectedIDs.insert(filteredFiles[0].id) }
+            return
+        }
+        let newIdx = max(0, min(filteredFiles.count - 1, currentIdx + offset))
+        let target = filteredFiles[newIdx]
+        if isSelectMode && extendSelection {
+            selectRange(to: target)
+        } else if isSelectMode {
+            // In select mode without shift: move focus and select only?
+            // Keep selection but move focus
+            focusedID = target.id
+            lastAnchorID = target.id
+        } else {
+            focus(target)
+        }
+    }
+
+    func handleSelectAllShortcut() {
+        // Cmd+A: if not in select mode, enter it
+        if !isSelectMode { isSelectMode = true }
+        selectAll()
+        if let first = filteredFiles.first { focusedID = first.id }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 // MARK: - Grid view
 
@@ -80,67 +81,121 @@ struct GalleryGridView: View {
     }
 }
 
-// MARK: - List view
+// MARK: - List view (custom List to support Select/Browse semantics)
 
 struct GalleryListView: View {
     @EnvironmentObject var library: LibraryViewModel
 
     var body: some View {
-        Table(library.filteredFiles) {
-            TableColumn("") { file in
-                ThumbnailView(file: file)
-                    .frame(width: 44, height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
+        if library.filteredFiles.isEmpty && !library.isScanning {
+            VStack(spacing: 12) {
+                Image(systemName: "photo.stack").font(.system(size: 36)).foregroundStyle(.tertiary)
+                Text("No images").foregroundColor(.secondary)
             }
-            .width(48)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    // Header
+                    HStack(spacing: 8) {
+                        if library.isSelectMode { Text("").frame(width: 20) }
+                        Text("Preview").frame(width: 48, alignment: .leading)
+                        Text("Filename & Path").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Date").frame(width: 160, alignment: .leading)
+                        Text("Dimensions").frame(width: 100, alignment: .leading)
+                        Text("Size").frame(width: 80, alignment: .trailing)
+                        Text("").frame(width: 70)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color(NSColor.controlBackgroundColor))
 
-            TableColumn("Filename & Path") { file in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(file.filename)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                    Text(file.relativePath)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    Divider()
+
+                    ForEach(library.filteredFiles) { file in
+                        ListRow(file: file)
+                            .environmentObject(library)
+                        Divider().opacity(0.5)
+                    }
                 }
             }
+        }
+    }
+}
 
-            TableColumn("Date") { file in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(file.formattedDate)
-                        .lineLimit(1)
-                    Label(file.dateSource.rawValue, systemImage: file.dateSource.systemImage)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
+private struct ListRow: View {
+    @ObservedObject var file: ImageFile
+    @EnvironmentObject var library: LibraryViewModel
+
+    var isSelected: Bool { library.selectedIDs.contains(file.id) }
+    var isFocused: Bool { library.focusedID == file.id }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if library.isSelectMode {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundColor(isSelected ? .accentColor : .secondary.opacity(0.6))
+                    .font(.system(size: 16))
+                    .frame(width: 20)
             }
-            .width(min: 130, ideal: 160, max: 200)
 
-            TableColumn("Dimensions") { file in
-                Text(file.formattedDimensions)
+            ThumbnailView(file: file)
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(isFocused ? Color.accentColor.opacity(0.8) : Color.clear, lineWidth: isFocused ? 2 : 0)
+                )
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(file.filename)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Text(file.relativePath)
+                    .font(.caption)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            .width(min: 80, ideal: 100, max: 120)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            TableColumn("Size") { file in
-                Text(file.formattedFileSize)
-                    .foregroundColor(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(file.formattedDate).lineLimit(1)
+                Label(file.dateSource.rawValue, systemImage: file.dateSource.systemImage)
+                    .font(.caption).foregroundColor(.secondary).lineLimit(1)
             }
-            .width(min: 60, ideal: 80, max: 100)
+            .frame(width: 160, alignment: .leading)
 
-            TableColumn("Conflict") { file in
+            Text(file.formattedDimensions)
+                .foregroundColor(.secondary).lineLimit(1)
+                .frame(width: 100, alignment: .leading)
+
+            Text(file.formattedFileSize)
+                .foregroundColor(.secondary)
+                .frame(width: 80, alignment: .trailing)
+
+            Group {
                 if file.hasConflict {
-                    Label("\(file.conflictDaysDifference)d gap",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
-                        .font(.caption)
-                }
+                    Label("\(file.conflictDaysDifference)d gap", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundColor(.orange).font(.caption)
+                } else { Text("") }
             }
-            .width(90)
+            .frame(width: 70, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(
+            isSelected ? Color.accentColor.opacity(0.15) :
+            isFocused ? Color.accentColor.opacity(0.08) : Color.clear
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            let flags = NSEvent.modifierFlags
+            let shift = flags.contains(.shift)
+            let cmd = flags.contains(.command)
+            library.handleClick(on: file, shift: shift, cmd: cmd)
         }
     }
 }
@@ -152,6 +207,7 @@ struct ThumbnailCell: View {
     @EnvironmentObject var library: LibraryViewModel
 
     var isSelected: Bool { library.selectedIDs.contains(file.id) }
+    var isFocused: Bool { library.focusedID == file.id }
 
     var body: some View {
         VStack(spacing: 5) {
@@ -161,7 +217,7 @@ struct ThumbnailCell: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 3)
+                            .stroke(borderColor, lineWidth: borderWidth)
                     )
                     .shadow(color: .black.opacity(0.12), radius: 2, x: 0, y: 1)
 
@@ -176,12 +232,27 @@ struct ThumbnailCell: View {
                         .padding(4)
                 }
 
-                // Selection tick (top-right)
+                // Selection tick (top-right) — shown in Select mode or when selected
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.white, Color.accentColor)
                         .padding(4)
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                } else if library.isSelectMode {
+                    Image(systemName: "circle")
+                        .foregroundColor(.white.opacity(0.9))
+                        .shadow(radius: 1)
+                        .padding(4)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+
+                // Focus ring indicator dot bottom-right when focused but not selected
+                if isFocused && !isSelected && !library.isSelectMode {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 8, height: 8)
+                        .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
             }
             .frame(width: 148, height: 118)
@@ -197,6 +268,23 @@ struct ThumbnailCell: View {
                 .foregroundColor(.secondary)
         }
         .contentShape(Rectangle())
-        .onTapGesture { library.toggleSelection(file) }
+        .onTapGesture {
+            let flags = NSEvent.modifierFlags
+            let shift = flags.contains(.shift)
+            let cmd = flags.contains(.command)
+            library.handleClick(on: file, shift: shift, cmd: cmd)
+        }
+    }
+
+    private var borderColor: Color {
+        if isSelected { return Color.accentColor }
+        if isFocused { return Color.accentColor.opacity(0.7) }
+        return Color.clear
+    }
+
+    private var borderWidth: CGFloat {
+        if isSelected { return 3 }
+        if isFocused { return 2 }
+        return 0
     }
 }

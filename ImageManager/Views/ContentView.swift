@@ -7,17 +7,19 @@ struct ContentView: View {
     @State private var showCopyExport    = false
     @State private var showListExport    = false
     @State private var viewStyle: GalleryStyle = .grid
+    @AppStorage("showInspector") private var showInspector = true
 
     enum GalleryStyle { case grid, list }
 
     var body: some View {
         Group {
             if library.rootURL == nil {
-                WelcomeView()
+                WelcomeView(lastPath: SessionStore.lastStoredPath)
             } else {
                 mainLayout
             }
         }
+        .onAppear { library.restoreSessionIfNeeded() }
         .sheet(isPresented: $showConflicts) {
             DateConflictView()
                 .environmentObject(library)
@@ -34,7 +36,17 @@ struct ContentView: View {
                 .frame(minWidth: 680, minHeight: 460)
         }
         .toolbar { toolbarItems }
-    }
+        .focusable()
+        .onMoveCommand { direction in
+            switch direction {
+            case .up: library.moveFocus(by: -1, extendSelection: NSEvent.modifierFlags.contains(.shift))
+            case .down: library.moveFocus(by: 1, extendSelection: NSEvent.modifierFlags.contains(.shift))
+            case .left: library.moveFocus(by: -1, extendSelection: NSEvent.modifierFlags.contains(.shift))
+            case .right: library.moveFocus(by: 1, extendSelection: NSEvent.modifierFlags.contains(.shift))
+            @unknown default: break
+            }
+        }
+        .onExitCommand { if library.isSelectMode { library.isSelectMode = false } }
 
     // MARK: - Main layout
 
@@ -44,10 +56,18 @@ struct ContentView: View {
                 .environmentObject(library)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
         } detail: {
-            VStack(spacing: 0) {
-                statusBar
-                Divider()
-                galleryBody
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    statusBar
+                    Divider()
+                    galleryBody
+                }
+                if showInspector {
+                    Divider()
+                    InspectorView()
+                        .environmentObject(library)
+                        .frame(minWidth: 240, idealWidth: 280, maxWidth: 340)
+                }
             }
         }
     }
@@ -71,6 +91,9 @@ struct ContentView: View {
                 Text("·")
                 Text("\(library.selectedIDs.count) selected")
                     .foregroundColor(.accentColor)
+            }
+            if library.isSelectMode {
+                Text("· Select Mode").foregroundColor(.accentColor).fontWeight(.medium)
             }
 
             Spacer()
@@ -135,6 +158,31 @@ struct ContentView: View {
 
             Divider()
 
+            // Select mode toggle (Photos.app convention)
+            Button {
+                library.isSelectMode.toggle()
+                if !library.isSelectMode {
+                    // exiting select mode: keep focus but don't clear selection automatically?
+                    // Keep selection to allow user to see result; alternatively clear
+                }
+            } label: {
+                Label(library.isSelectMode ? "Done" : "Select",
+                      systemImage: library.isSelectMode ? "checkmark.circle.fill" : "checkmark.circle")
+            }
+            .buttonStyle(library.isSelectMode ? .borderedProminent : .bordered)
+            .help(library.isSelectMode ? "Exit selection mode (Esc)" : "Enter selection mode to select photos")
+            .disabled(library.allFiles.isEmpty)
+
+            Button {
+                showInspector.toggle()
+            } label: {
+                Label("Inspector", systemImage: showInspector ? "sidebar.trailing" : "sidebar.trailing")
+            }
+            .help(showInspector ? "Hide Inspector" : "Show Inspector")
+            .disabled(library.allFiles.isEmpty)
+
+            Divider()
+
             if library.conflictCount > 0 {
                 Button { showConflicts = true } label: {
                     Label("Resolve (\(library.conflictCount))",
@@ -169,6 +217,7 @@ struct ContentView: View {
 
 struct WelcomeView: View {
     @EnvironmentObject var library: LibraryViewModel
+    var lastPath: String? = nil
 
     var body: some View {
         VStack(spacing: 20) {
@@ -187,6 +236,16 @@ struct WelcomeView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .padding(.top, 8)
+
+            if let lastPath, !lastPath.isEmpty {
+                Text("Previous folder not found:\n\(lastPath)")
+                    .font(.caption)
+                    .foregroundColor(.orange)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .padding(.horizontal, 24)
+            }
 
             Text("No originals are ever modified — all operations copy files to a new location.")
                 .font(.caption)
