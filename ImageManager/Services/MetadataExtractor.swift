@@ -52,10 +52,10 @@ struct MetadataExtractor {
     /// so grid cells are crisp on Retina. Respects EXIF orientation.
     static func loadThumbnail(
         for file: ImageFile,
-        maxDimension: CGFloat = 1024
+        maxDimension: CGFloat = 512
     ) -> NSImage? {
-        // Retina-aware: cell 148pt → 296px @2x, 444px @3x. Use 1024pt budget
-        // so inspector preview (180pt) and grid are both sharp, with headroom.
+        // Retina-aware: cell 148pt → 296px @2x. 512pt → 1024px @2x gives
+        // 3.5× oversample, crisp without the 4× cost of 1024pt (2048px).
         let scale: CGFloat = NSScreen.main?.backingScaleFactor ?? 2.0
         let pixelSize = maxDimension * scale
 

@@ -38,7 +38,7 @@ struct ImageManager: App {
 
                 Divider()
 
-                Button(library.isSelectMode ? "Exit Select Mode" : "Enter Select Mode") {
+                Button(library.isSelectMode ? "Exit Selection Mode" : "Enter Selection Mode") {
                     library.isSelectMode.toggle()
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])

@@ -41,7 +41,7 @@ struct InspectorView: View {
 
                 Button("Deselect All") { library.deselectAll() }
                     .buttonStyle(.bordered)
-                Button("Exit Select Mode") { library.isSelectMode = false }
+                Button("Exit Selection Mode") { library.isSelectMode = false }
                     .buttonStyle(.plain)
                     .font(.caption)
                     .foregroundColor(.secondary)

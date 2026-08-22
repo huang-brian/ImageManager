@@ -64,9 +64,9 @@ enum DateRenameFormat: String, CaseIterable, Identifiable {
 // MARK: - Conflict Resolution
 
 enum ConflictResolution: String, CaseIterable, Identifiable {
-    case skip       = "Skip (keep existing)"
+    case skip       = "Skip new copy (keep existing file)"
     case overwrite  = "Overwrite"
-    case autoRename = "Auto-rename  (_1, _2 …)"
+    case autoRename = "Add suffix to new copy (_1, _2, …)"
 
     var id: String { rawValue }
 }

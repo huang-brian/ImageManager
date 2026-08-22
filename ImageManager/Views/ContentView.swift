@@ -108,7 +108,7 @@ struct ContentView: View {
                     .foregroundColor(.accentColor)
             }
             if library.isSelectMode {
-                Text("· Select Mode").foregroundColor(.accentColor).fontWeight(.medium)
+                Text("· Selection Mode").foregroundColor(.accentColor).fontWeight(.medium)
             }
 
             Spacer()
@@ -173,7 +173,7 @@ struct ContentView: View {
 
             Divider()
 
-            // Select mode toggle (Photos.app convention)
+            // Selection mode toggle (Photos.app convention)
             Group {
                 if library.isSelectMode {
                     Button { library.isSelectMode.toggle() } label: {
@@ -210,7 +210,7 @@ struct ContentView: View {
             }
 
             Button { showListExport = true } label: {
-                Label("Export List", systemImage: "doc.on.doc")
+                Label("Export File Names", systemImage: "doc.on.doc")
             }
             .disabled(library.allFiles.isEmpty)
             .help("Export a list of all image filenames")
@@ -219,13 +219,13 @@ struct ContentView: View {
                 let n = library.selectedIDs.isEmpty
                     ? library.filteredFiles.count
                     : library.selectedIDs.count
-                Label("Copy (\(n))", systemImage: "square.and.arrow.up")
+                Label("Export (\(n))", systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.borderedProminent)
             .disabled(library.allFiles.isEmpty)
             .help(library.selectedIDs.isEmpty
-                  ? "Copy all visible images to a new location"
-                  : "Copy selected images to a new location")
+                  ? "Export all visible images to a new location"
+                  : "Export selected images to a new location")
         }
     }
 }

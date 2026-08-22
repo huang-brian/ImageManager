@@ -3,6 +3,7 @@ import SwiftUI
 /// Renders a file's thumbnail once loaded, or a placeholder while loading.
 struct ThumbnailView: View {
     @ObservedObject var file: ImageFile
+    @EnvironmentObject var library: LibraryViewModel
 
     var body: some View {
         Group {
@@ -15,6 +16,11 @@ struct ThumbnailView: View {
                     .allowsHitTesting(false)
             } else {
                 placeholder
+            }
+        }
+        .onAppear {
+            if !file.thumbnailLoaded {
+                library.requestThumbnail(for: file)
             }
         }
     }

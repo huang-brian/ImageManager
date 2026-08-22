@@ -70,9 +70,14 @@ final class LibraryViewModel: ObservableObject {
     // ── Internals ──────────────────────────────────────────────────────
     private var scanTask:        Task<Void, Never>?
     private let scanner          = FileScanner()
-    private let thumbnailQueue   = DispatchQueue(label: "app.thumbnails",
-                                                   qos: .userInitiated,
-                                                   attributes: .concurrent)
+    private let thumbnailQueue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "app.thumbnails"
+        q.qualityOfService = .userInitiated
+        q.maxConcurrentOperationCount = 6
+        return q
+    }()
+    private var thumbnailLoading = Set<UUID>()
     private var hasRestoredSession = false
 
     // MARK: - Session restore
@@ -156,11 +161,8 @@ final class LibraryViewModel: ObservableObject {
 
         allFiles.append(contentsOf: batch)
         applyFiltersAndSort()
-
-        // Kick off thumbnail loads off the main thread
-        for file in batch {
-            enqueueThumbnail(for: file)
-        }
+        // Thumbnails are now loaded lazily on demand (visible cells only)
+        // via requestThumbnail(for:) from ThumbnailView.onAppear, not eagerly here.
     }
 
     // MARK: - Date resolution
@@ -248,18 +250,27 @@ final class LibraryViewModel: ObservableObject {
         file.conflictDaysDifference  = days
     }
 
-    // MARK: - Thumbnail loading
+    // MARK: - Thumbnail loading (lazy, prioritized)
 
-    private func enqueueThumbnail(for file: ImageFile) {
+    /// Called from ThumbnailView.onAppear — deduplicates and throttles.
+    func requestThumbnail(for file: ImageFile) {
         guard !file.thumbnailLoaded else { return }
-        thumbnailQueue.async { [weak file] in
+        guard !thumbnailLoading.contains(file.id) else { return }
+        thumbnailLoading.insert(file.id)
+        thumbnailQueue.addOperation { [weak file] in
             guard let file = file else { return }
             let img = MetadataExtractor.loadThumbnail(for: file)
             DispatchQueue.main.async {
-                file.thumbnail     = img
+                file.thumbnail = img
                 file.thumbnailLoaded = true
+                self.thumbnailLoading.remove(file.id)
             }
         }
+    }
+
+    /// Optional: prioritize already-visible files by moving them to front
+    func prioritizeThumbnails(for files: [ImageFile]) {
+        for f in files { requestThumbnail(for: f) }
     }
 
     // MARK: - Filter & sort
@@ -375,12 +386,13 @@ final class LibraryViewModel: ObservableObject {
             if shift {
                 selectRange(to: file)
             } else if cmd {
-                // Cmd toggles
+                // Cmd toggles (same as plain click in selection mode)
                 toggleSelection(file)
                 focusedID = file.id
             } else {
-                // Plain click in Select mode: exclusive select
-                selectOnly(file)
+                // Plain click in Selection Mode: toggle only the clicked photo, keep rest
+                toggleSelection(file)
+                focusedID = file.id
             }
         } else {
             // Browse mode: modifiers can still do selection without entering mode

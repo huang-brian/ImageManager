@@ -20,7 +20,7 @@ struct CopyExportView: View {
             // Title bar
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Copy Photos")
+                    Text("Export Photos")
                         .font(.title2.bold())
                     Text("\(targetFiles.count) file\(targetFiles.count == 1 ? "" : "s")" +
                          (library.selectedIDs.isEmpty ? " (all visible)" : " (selected)"))
@@ -163,7 +163,7 @@ struct CopyExportView: View {
                     }
 
                     // ── Conflict resolution ─────────────────────────────────
-                    formSection("4  If File Already Exists") {
+                    formSection("4  If file already exists in destination folder") {
                         Picker("", selection: $config.conflictResolution) {
                             ForEach(ConflictResolution.allCases) { c in
                                 Text(c.rawValue).tag(c)
@@ -191,7 +191,7 @@ struct CopyExportView: View {
                 ProgressView(value: Double(progress.current),
                              total: Double(max(progress.total, 1)))
                 HStack {
-                    Text("Copying \(progress.current) of \(progress.total):")
+                    Text("Exporting \(progress.current) of \(progress.total):")
                     Text(progress.name)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -224,8 +224,8 @@ struct CopyExportView: View {
                         .buttonStyle(.borderedProminent)
                 } else {
                     Button { Task { await runCopy() } } label: {
-                        Label("Copy \(targetFiles.count) File\(targetFiles.count == 1 ? "" : "s")",
-                              systemImage: "doc.on.doc.fill")
+                        Label("Export \(targetFiles.count) File\(targetFiles.count == 1 ? "" : "s")",
+                              systemImage: "square.and.arrow.up.fill")
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(!config.isValid || isCopying)

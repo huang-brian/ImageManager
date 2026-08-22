@@ -13,6 +13,9 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		D385696D3039073D0066D9F9 /* ImageManager */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			membershipExceptions = (
+				"ImageManager.entitlements",
+			);
 			path = ImageManager;
 			sourceTree = "<group>";
 		};

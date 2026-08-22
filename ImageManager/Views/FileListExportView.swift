@@ -34,7 +34,7 @@ struct FileListExportView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Export File List")
+                Text("Export File Names")
                     .font(.title2.bold())
                 Text("\(exportFiles.count) file\(exportFiles.count == 1 ? "" : "s") will be listed")
                     .font(.callout)
