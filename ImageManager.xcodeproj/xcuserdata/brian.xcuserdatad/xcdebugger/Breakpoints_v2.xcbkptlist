@@ -16,7 +16,7 @@
             endingColumnNumber = "9223372036854775807"
             startingLineNumber = "234"
             endingLineNumber = "234"
-            landmarkName = "bulkResolveConflicts(using:)"
+            landmarkName = "resolveConflict(_:using:)"
             landmarkType = "7">
          </BreakpointContent>
       </BreakpointProxy>

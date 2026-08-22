@@ -80,14 +80,19 @@ final class LibraryViewModel: ObservableObject {
     private var thumbnailLoading = Set<UUID>()
     private var hasRestoredSession = false
 
-    // MARK: - Session restore
+    // MARK: - Session restore (off main thread, self-healing)
 
     func restoreSessionIfNeeded() {
         guard !hasRestoredSession else { return }
         hasRestoredSession = true
-        if let url = SessionStore.resolveBookmark() {
-            rootURL = url
-            Task { await rescan() }
+        // Resolve on a background task so a stale foreign bookmark
+        // (e.g. /Users/brian/... from an ad-hoc zip) never blocks the UI.
+        Task.detached(priority: .utility) {
+            guard let url = SessionStore.resolveBookmark() else { return }
+            await MainActor.run {
+                self.rootURL = url
+                Task { await self.rescan() }
+            }
         }
     }
 

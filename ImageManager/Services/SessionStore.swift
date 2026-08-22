@@ -27,6 +27,9 @@ enum SessionStore {
             if let path = UserDefaults.standard.string(forKey: pathKey) {
                 let url = URL(fileURLWithPath: path)
                 if FileManager.default.fileExists(atPath: url.path) { return url }
+                // Stale path from another Mac (ad-hoc zip) — clear it
+                print("[SessionStore] Stored path missing, clearing: \(path)")
+                clear()
             }
             return nil
         }
@@ -39,19 +42,23 @@ enum SessionStore {
                 bookmarkDataIsStale: &isStale
             )
             if isStale {
-                // Re-save fresh bookmark
+                // Bookmark is stale but still resolvable — re-save fresh one
+                print("[SessionStore] Bookmark stale, refreshing")
                 saveBookmark(for: url)
             }
             // Start accessing — caller should keep it active; we keep it active for app lifetime
-            _ = url.startAccessingSecurityScopedResource()
+            let didStart = url.startAccessingSecurityScopedResource()
             let exists = FileManager.default.fileExists(atPath: url.path)
             if !exists {
-                print("[SessionStore] Bookmarked path no longer exists: \(url.path)")
+                print("[SessionStore] Bookmarked path no longer exists or not accessible on this Mac: \(url.path) — clearing")
+                if didStart { url.stopAccessingSecurityScopedResource() }
+                clear()
                 return nil
             }
             return url
         } catch {
-            print("[SessionStore] Failed to resolve bookmark: \(error)")
+            print("[SessionStore] Failed to resolve bookmark (likely from another Mac): \(error) — clearing")
+            clear()
             return nil
         }
     }
