@@ -56,6 +56,14 @@ struct ImageManager: App {
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             }
+
+            CommandGroup(after: .sidebar) {
+                Button("Export") {
+                    NotificationCenter.default.post(name: NSNotification.Name("ShowExportSheet"), object: nil)
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(library.allFiles.isEmpty)
+            }
         }
     }
 }

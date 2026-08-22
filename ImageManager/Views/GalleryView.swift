@@ -6,6 +6,7 @@ import AppKit
 struct GalleryGridView: View {
     @EnvironmentObject var library: LibraryViewModel
     @State private var searchText = ""
+    @FocusState private var searchFieldFocused: Bool
 
     private let columns = [GridItem(.adaptive(minimum: 148, maximum: 196), spacing: 8)]
 
@@ -15,6 +16,12 @@ struct GalleryGridView: View {
             Divider()
             content
         }
+        .onChange(of: library.focusSearch) { _, focused in
+            if focused {
+                searchFieldFocused = true
+                library.focusSearch = false
+            }
+        }
     }
 
     private var searchBar: some View {
@@ -22,6 +29,7 @@ struct GalleryGridView: View {
             Image(systemName: "magnifyingglass").foregroundColor(.secondary)
             TextField("Search by filename or folder…", text: $searchText)
                 .textFieldStyle(.plain)
+                .focused($searchFieldFocused)
                 .onChange(of: searchText) { _, val in
                     library.filter.searchText = val
                     library.applyFiltersAndSort()

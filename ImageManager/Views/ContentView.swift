@@ -1,4 +1,80 @@
 import SwiftUI
+import AppKit
+
+// MARK: - Space Key Preview Modifier
+
+private struct SpaceKeyPreviewModifier: ViewModifier {
+    @Binding var viewerFile: ImageFile?
+    @EnvironmentObject var library: LibraryViewModel
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUpdateNotification)) { _ in
+                // Monitor space key via event loop
+            }
+            .background(
+                KeyEventCapture(
+                    onSpacePress: {
+                        if let focused = library.focusedFile ?? library.selectedFiles.first {
+                            viewerFile = focused
+                        }
+                    },
+                    onSpaceRelease: {
+                        viewerFile = nil
+                    }
+                )
+            )
+    }
+}
+
+private struct KeyEventCapture: NSViewRepresentable {
+    var onSpacePress: () -> Void
+    var onSpaceRelease: () -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = KeyEventView()
+        view.onSpacePress = onSpacePress
+        view.onSpaceRelease = onSpaceRelease
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+private class KeyEventView: NSView {
+    var onSpacePress: (() -> Void)?
+    var onSpaceRelease: (() -> Void)?
+
+    override func awakeFromNib() {
+        super.awakeFromNib()
+        setupMonitoring()
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setupMonitoring()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setupMonitoring()
+    }
+
+    private func setupMonitoring() {
+        DispatchQueue.main.async {
+            NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+                if event.keyCode == 49 { // Space key code
+                    if event.type == .keyDown {
+                        self?.onSpacePress?()
+                    } else if event.type == .keyUp {
+                        self?.onSpaceRelease?()
+                    }
+                }
+                return event
+            }
+        }
+    }
+}
 
 struct ContentView: View {
     @EnvironmentObject var library: LibraryViewModel
@@ -19,7 +95,16 @@ struct ContentView: View {
                 mainLayout
             }
         }
-        .onAppear { library.restoreSessionIfNeeded() }
+        .onAppear {
+            library.restoreSessionIfNeeded()
+            NotificationCenter.default.addObserver(
+                forName: NSNotification.Name("ShowExportSheet"),
+                object: nil,
+                queue: .main
+            ) { _ in
+                showCopyExport = true
+            }
+        }
         .sheet(isPresented: $showConflicts) {
             DateConflictView()
                 .environmentObject(library)
@@ -52,6 +137,18 @@ struct ContentView: View {
             }
         }
         .onExitCommand { if library.isSelectMode { library.isSelectMode = false } }
+        .keyboardShortcut("a", modifiers: .command) {
+            library.handleSelectAllShortcut()
+        }
+        .keyboardShortcut(.return) {
+            if let focused = library.focusedFile ?? library.selectedFiles.first {
+                library.viewerFile = focused
+            }
+        }
+        .keyboardShortcut("f", modifiers: .command) {
+            library.focusSearch = true
+        }
+        .modifier(SpaceKeyPreviewModifier(viewerFile: $library.viewerFile))
     }
 
     // MARK: - Main layout

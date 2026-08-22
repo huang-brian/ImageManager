@@ -69,7 +69,19 @@ struct InspectorView: View {
                 if let dims = file.dimensions {
                     infoRow(label: "Dimensions", value: "\(Int(dims.width)) × \(Int(dims.height))")
                 }
-                infoRow(label: "Folder", value: enclosingFolderDisplay(for: file), mono: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Folder")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(.secondary)
+                        .textCase(.uppercase)
+                    Text(enclosingFolderDisplay(for: file))
+                        .font(.caption.monospaced())
+                        .lineLimit(.max)
+                        .truncationMode(.tail)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([file.url])
@@ -120,7 +132,7 @@ struct InspectorView: View {
                     Label("Conflict: \(file.conflictDaysDifference)d gap between EXIF and filename", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundColor(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(.max)
                 }
 
                 Divider()
@@ -131,13 +143,15 @@ struct InspectorView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .textSelection(.enabled)
+                    .lineLimit(.max)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let root = library.rootURL {
                     Text(root.path)
                         .font(.caption2)
                         .foregroundColor(.secondary.opacity(0.7))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                        .lineLimit(.max)
+                        .truncationMode(.tail)
+                        .textSelection(.enabled)
                 }
             }
             .padding(.horizontal, 12)
@@ -156,16 +170,18 @@ struct InspectorView: View {
 
             Text(file.filename)
                 .font(.callout.weight(.medium))
-                .lineLimit(2)
+                .lineLimit(.max)
                 .multilineTextAlignment(.center)
                 .textSelection(.enabled)
 
             Text(file.formattedDate)
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .lineLimit(.max)
             Label(file.dateSource.rawValue, systemImage: file.dateSource.systemImage)
                 .font(.caption2)
                 .foregroundColor(.secondary)
+                .lineLimit(.max)
         }
         .frame(maxWidth: .infinity)
     }
@@ -204,10 +220,9 @@ struct InspectorView: View {
                 .textCase(.uppercase)
             Text(value)
                 .font(mono ? .caption.monospaced() : .caption)
-                .lineLimit(3)
+                .lineLimit(.max)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -223,10 +238,11 @@ struct InspectorView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(formatted(d))
                         .font(.caption)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(.max)
                     Label(source.rawValue, systemImage: source.systemImage)
                         .font(.caption2)
                         .foregroundColor(.secondary)
+                        .lineLimit(.max)
                 }
             } else {
                 Text("—")

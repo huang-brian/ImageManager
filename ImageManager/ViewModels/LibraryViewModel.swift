@@ -62,6 +62,8 @@ final class LibraryViewModel: ObservableObject {
     @Published var lastAnchorID: UUID? = nil
     /// File to show in the full-size viewer (double-click)
     @Published var viewerFile: ImageFile? = nil
+    /// Flag to focus search field (Cmd+F)
+    @Published var focusSearch: Bool = false
 
     var selectedFiles: [ImageFile] { allFiles.filter { selectedIDs.contains($0.id) } }
     var focusedFile: ImageFile? { allFiles.first { $0.id == focusedID } }
