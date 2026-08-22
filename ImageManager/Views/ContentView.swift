@@ -210,7 +210,7 @@ struct ContentView: View {
             }
 
             Button { showListExport = true } label: {
-                Label("Export List", systemImage: "doc.plaintext")
+                Label("Export List", systemImage: "doc.on.doc")
             }
             .disabled(library.allFiles.isEmpty)
             .help("Export a list of all image filenames")
@@ -219,7 +219,7 @@ struct ContentView: View {
                 let n = library.selectedIDs.isEmpty
                     ? library.filteredFiles.count
                     : library.selectedIDs.count
-                Label("Copy (\(n))", systemImage: "doc.on.doc")
+                Label("Copy (\(n))", systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.borderedProminent)
             .disabled(library.allFiles.isEmpty)

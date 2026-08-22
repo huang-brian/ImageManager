@@ -69,6 +69,14 @@ actor FileScanner {
 
             progress.filesScanned += 1
 
+            // Explicitly skip AppleDouble resource forks (._IMG_1234.JPG) and
+            // other dotfiles even if enumerator's skipsHiddenFiles misses them
+            // (e.g. when the hidden flag isn't set on a network volume).
+            // These 12 `._*` files are why `find` counts 386 vs app's 374.
+            let filename = fileURL.lastPathComponent
+            if filename.hasPrefix("._") { continue }
+            if filename.hasPrefix(".") { continue }
+
             // Filter by extension
             let ext = fileURL.pathExtension.lowercased()
             guard Self.supportedExtensions.contains(ext) else { continue }
