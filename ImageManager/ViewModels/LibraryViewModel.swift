@@ -161,6 +161,7 @@ final class LibraryViewModel: ObservableObject {
     private func ingestBatch(_ batch: [ImageFile]) {
         for file in batch {
             MetadataExtractor.extract(from: file)
+            file.parsedDirectoryDate = DateParser.parseDirectory(relativePath: file.relativePath)
             file.parsedFilenameDate = DateParser.parse(filename: file.filename)
             applyDateResolution(to: file)
             checkConflict(for: file)
@@ -175,8 +176,16 @@ final class LibraryViewModel: ObservableObject {
     // MARK: - Date resolution
 
     /// Sets resolvedDate + dateSource according to current useFilenameDate preference.
+    /// Directory dates take highest priority for auto sources (when present).
     func applyDateResolution(to file: ImageFile) {
         guard file.dateSource != .manual else { return }   // keep manual overrides
+
+        // Directory dates always take priority when present (highest confidence for this structure)
+        if let dd = file.parsedDirectoryDate {
+            file.resolvedDate = dd.date
+            file.dateSource   = .directory
+            return
+        }
 
         if useFilenameDate {
             if let pd = file.parsedFilenameDate {
@@ -229,6 +238,7 @@ final class LibraryViewModel: ObservableObject {
     func resolveConflict(_ file: ImageFile, using source: DateSource) {
         switch source {
         case .metadata:   file.resolvedDate = file.metadataDate
+        case .directory:  file.resolvedDate = file.parsedDirectoryDate?.date
         case .filename:   file.resolvedDate = file.parsedFilenameDate?.date
         case .fileSystem: file.resolvedDate = file.fileBirthDate
         default: break
@@ -248,9 +258,10 @@ final class LibraryViewModel: ObservableObject {
     // MARK: - Conflict detection
 
     private func checkConflict(for file: ImageFile) {
+        let parsedDate = file.parsedDirectoryDate ?? file.parsedFilenameDate
         let (has, days) = DateParser.detectConflict(
             metadataDate: file.metadataDate,
-            parsedDate:   file.parsedFilenameDate,
+            parsedDate:   parsedDate,
             thresholdDays: conflictThresholdDays
         )
         file.hasConflict             = has

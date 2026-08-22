@@ -111,7 +111,14 @@ struct InspectorView: View {
                 } else {
                     infoRow(label: "EXIF", value: "—")
                 }
-                if let pd = file.parsedFilenameDate {
+                if let dd = file.parsedDirectoryDate {
+                    VStack(alignment: .leading, spacing: 2) {
+                        dateRow(label: "Directory", date: dd.date, source: .directory)
+                        Text("\(dd.formatDescription) · \(dd.confidence.label)\(dd.isPartial ? " · Partial" : "")")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                } else if let pd = file.parsedFilenameDate {
                     VStack(alignment: .leading, spacing: 2) {
                         dateRow(label: "Filename", date: pd.date, source: .filename)
                         Text("\(pd.formatDescription) · \(pd.confidence.label)\(pd.isPartial ? " · Partial" : "")")
@@ -119,7 +126,7 @@ struct InspectorView: View {
                             .foregroundColor(.secondary)
                     }
                 } else {
-                    infoRow(label: "Filename", value: "— (no date in name)")
+                    infoRow(label: "Parsed", value: "— (no date found in name or path)")
                 }
                 if let d = file.fileBirthDate {
                     dateRow(label: "Created", date: d, source: .fileSystem)

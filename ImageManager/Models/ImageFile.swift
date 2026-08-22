@@ -4,17 +4,19 @@ import AppKit
 // MARK: - Date Source
 
 enum DateSource: String, Codable, CaseIterable, Identifiable {
-    case metadata   = "EXIF Metadata"
-    case filename   = "Filename"
-    case fileSystem = "File System"
-    case manual     = "Manual"
-    case unresolved = "Unresolved"
+    case metadata    = "EXIF Metadata"
+    case directory   = "Directory Path"
+    case filename    = "Filename"
+    case fileSystem  = "File System"
+    case manual      = "Manual"
+    case unresolved  = "Unresolved"
 
     var id: String { rawValue }
 
     var systemImage: String {
         switch self {
         case .metadata:   return "info.circle"
+        case .directory:  return "folder.fill"
         case .filename:   return "character.cursor.ibeam"
         case .fileSystem: return "folder"
         case .manual:     return "hand.point.right"
@@ -67,6 +69,7 @@ final class ImageFile: ObservableObject, Identifiable, @unchecked Sendable {
 
     // ── Date data ──────────────────────────────────────────────
     var metadataDate: Date?           // from EXIF / TIFF / GPS
+    var parsedDirectoryDate: ParsedDate?  // from directory structure (YYYY/MMDD)
     var parsedFilenameDate: ParsedDate?   // from filename parser
     var fileBirthDate: Date?          // file-system creation date
 

@@ -30,8 +30,8 @@ struct SidebarView: View {
                         }
 
                         Text(library.useFilenameDate
-                             ? "Filename → metadata → filesystem"
-                             : "Metadata → filename → filesystem")
+                             ? "Directory → filename → metadata → filesystem"
+                             : "Directory → metadata → filename → filesystem")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }

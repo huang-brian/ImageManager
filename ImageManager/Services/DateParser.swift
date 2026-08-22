@@ -40,6 +40,30 @@ struct DateParser {
         return p10_YYYYonly(stem)
     }
 
+    /// Parse a date from a directory path (e.g., "2001/0111" for Nov 2001).
+    /// Searches for YYYY/YYMM pattern where YYMM = year prefix + month.
+    /// Returns the first successful match, or nil.
+    static func parseDirectory(relativePath: String) -> ParsedDate? {
+        let components = relativePath.split(separator: "/").map(String.init)
+
+        for i in 0..<(components.count - 1) {
+            let maybeYear = components[i]
+            let maybeMonthFolder = components[i + 1]
+
+            if let year = Int(maybeYear), maybeMonthFolder.count == 4,
+               let folderCode = Int(maybeMonthFolder) {
+                // Extract month from last 2 digits (first 2 are year prefix, meant to be ignored)
+                let mm = folderCode % 100
+                if validYear(year), validMonth(mm) {
+                    return build(year: year, month: mm, day: 1,
+                                 confidence: .medium, format: "YYYY/YYMM (directory, day=1)",
+                                 isPartial: true)
+                }
+            }
+        }
+        return nil
+    }
+
     // MARK: - Conflict detection
 
     /// Returns true (and the day gap) when the two date sources disagree by

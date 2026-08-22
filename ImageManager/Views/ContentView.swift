@@ -137,16 +137,25 @@ struct ContentView: View {
             }
         }
         .onExitCommand { if library.isSelectMode { library.isSelectMode = false } }
-        .keyboardShortcut("a", modifiers: .command) {
-            library.handleSelectAllShortcut()
+        .onKeyPress(.init("a"), phases: .down) { press in
+            if NSEvent.modifierFlags.contains(.command) {
+                library.handleSelectAllShortcut()
+                return .handled
+            }
+            return .ignored
         }
-        .keyboardShortcut(.return) {
+        .onKeyPress(.return, phases: .down) { press in
             if let focused = library.focusedFile ?? library.selectedFiles.first {
                 library.viewerFile = focused
             }
+            return .handled
         }
-        .keyboardShortcut("f", modifiers: .command) {
-            library.focusSearch = true
+        .onKeyPress(.init("f"), phases: .down) { press in
+            if NSEvent.modifierFlags.contains(.command) {
+                library.focusSearch = true
+                return .handled
+            }
+            return .ignored
         }
         .modifier(SpaceKeyPreviewModifier(viewerFile: $library.viewerFile))
     }

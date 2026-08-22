@@ -79,6 +79,11 @@ struct DateConflictView: View {
             }
             .disabled(library.conflictCount == 0)
 
+            Button("Directory") {
+                library.bulkResolveConflicts(using: .directory)
+            }
+            .disabled(library.conflictCount == 0)
+
             Button("Filename") {
                 library.bulkResolveConflicts(using: .filename)
             }
@@ -163,7 +168,12 @@ struct ConflictRow: View {
                     .foregroundColor(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                if let pd = file.parsedFilenameDate {
+                if let dd = file.parsedDirectoryDate {
+                    Label("Directory: \(dd.formatDescription)  ·  Confidence: \(dd.confidence.label)",
+                          systemImage: "folder.fill")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                } else if let pd = file.parsedFilenameDate {
                     Label("Parsed as: \(pd.formatDescription)  ·  Confidence: \(pd.confidence.label)",
                           systemImage: "info.circle")
                         .font(.caption2)
@@ -180,6 +190,7 @@ struct ConflictRow: View {
             // Option buttons
             HStack(spacing: 8) {
                 dateOptionButton("Metadata",   date: file.metadataDate,              source: .metadata,   file: file)
+                dateOptionButton("Directory",  date: file.parsedDirectoryDate?.date, source: .directory,  file: file)
                 dateOptionButton("Filename",   date: file.parsedFilenameDate?.date,  source: .filename,   file: file)
                 dateOptionButton("Filesystem", date: file.fileBirthDate,             source: .fileSystem, file: file)
 
