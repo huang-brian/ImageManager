@@ -35,6 +35,11 @@ struct ContentView: View {
                 .environmentObject(library)
                 .frame(minWidth: 680, minHeight: 460)
         }
+        .sheet(item: $library.viewerFile) { file in
+            ImageViewerView(file: file)
+                .environmentObject(library)
+                .frame(minWidth: 800, minHeight: 600)
+        }
         .toolbar { toolbarItems }
         .focusable()
         .onMoveCommand { direction in
@@ -47,6 +52,7 @@ struct ContentView: View {
             }
         }
         .onExitCommand { if library.isSelectMode { library.isSelectMode = false } }
+    }
 
     // MARK: - Main layout
 
@@ -56,17 +62,26 @@ struct ContentView: View {
                 .environmentObject(library)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
         } detail: {
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    statusBar
-                    Divider()
-                    galleryBody
-                }
+            Group {
                 if showInspector {
-                    Divider()
-                    InspectorView()
-                        .environmentObject(library)
-                        .frame(minWidth: 240, idealWidth: 280, maxWidth: 340)
+                    HSplitView {
+                        VStack(spacing: 0) {
+                            statusBar
+                            Divider()
+                            galleryBody
+                        }
+                        .frame(minWidth: 380)
+                        .layoutPriority(1)
+                        InspectorView()
+                            .environmentObject(library)
+                            .frame(minWidth: 280, idealWidth: 300, maxWidth: 380)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        statusBar
+                        Divider()
+                        galleryBody
+                    }
                 }
             }
         }
@@ -159,17 +174,19 @@ struct ContentView: View {
             Divider()
 
             // Select mode toggle (Photos.app convention)
-            Button {
-                library.isSelectMode.toggle()
-                if !library.isSelectMode {
-                    // exiting select mode: keep focus but don't clear selection automatically?
-                    // Keep selection to allow user to see result; alternatively clear
+            Group {
+                if library.isSelectMode {
+                    Button { library.isSelectMode.toggle() } label: {
+                        Label("Done", systemImage: "checkmark.circle.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else {
+                    Button { library.isSelectMode.toggle() } label: {
+                        Label("Select", systemImage: "checkmark.circle")
+                    }
+                    .buttonStyle(.bordered)
                 }
-            } label: {
-                Label(library.isSelectMode ? "Done" : "Select",
-                      systemImage: library.isSelectMode ? "checkmark.circle.fill" : "checkmark.circle")
             }
-            .buttonStyle(library.isSelectMode ? .borderedProminent : .bordered)
             .help(library.isSelectMode ? "Exit selection mode (Esc)" : "Enter selection mode to select photos")
             .disabled(library.allFiles.isEmpty)
 

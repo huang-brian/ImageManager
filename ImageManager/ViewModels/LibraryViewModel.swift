@@ -60,6 +60,8 @@ final class LibraryViewModel: ObservableObject {
     @Published var isSelectMode: Bool = false
     /// Anchor for Shift+Click range selection (in filteredFiles order)
     @Published var lastAnchorID: UUID? = nil
+    /// File to show in the full-size viewer (double-click)
+    @Published var viewerFile: ImageFile? = nil
 
     var selectedFiles: [ImageFile] { allFiles.filter { selectedIDs.contains($0.id) } }
     var focusedFile: ImageFile? { allFiles.first { $0.id == focusedID } }

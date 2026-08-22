@@ -191,12 +191,16 @@ private struct ListRow: View {
             isFocused ? Color.accentColor.opacity(0.08) : Color.clear
         )
         .contentShape(Rectangle())
-        .onTapGesture {
+        .gesture(TapGesture(count: 2).onEnded {
+            library.focus(file)
+            library.viewerFile = file
+        })
+        .simultaneousGesture(TapGesture(count: 1).onEnded {
             let flags = NSEvent.modifierFlags
             let shift = flags.contains(.shift)
             let cmd = flags.contains(.command)
             library.handleClick(on: file, shift: shift, cmd: cmd)
-        }
+        })
     }
 }
 
@@ -268,12 +272,16 @@ struct ThumbnailCell: View {
                 .foregroundColor(.secondary)
         }
         .contentShape(Rectangle())
-        .onTapGesture {
+        .gesture(TapGesture(count: 2).onEnded {
+            library.focus(file)
+            library.viewerFile = file
+        })
+        .simultaneousGesture(TapGesture(count: 1).onEnded {
             let flags = NSEvent.modifierFlags
             let shift = flags.contains(.shift)
             let cmd = flags.contains(.command)
             library.handleClick(on: file, shift: shift, cmd: cmd)
-        }
+        })
     }
 
     private var borderColor: Color {

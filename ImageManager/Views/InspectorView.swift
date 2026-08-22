@@ -197,30 +197,33 @@ struct InspectorView: View {
     }
 
     private func infoRow(label: String, value: String, mono: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption)
+                .font(.caption2.weight(.semibold))
                 .foregroundColor(.secondary)
-                .frame(width: 72, alignment: .leading)
+                .textCase(.uppercase)
             Text(value)
                 .font(mono ? .caption.monospaced() : .caption)
-                .lineLimit(2)
+                .lineLimit(3)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func dateRow(label: String, date: Date?, source: DateSource) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption)
+                .font(.caption2.weight(.semibold))
                 .foregroundColor(.secondary)
-                .frame(width: 72, alignment: .leading)
+                .textCase(.uppercase)
             if let d = date {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(formatted(d))
                         .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
                     Label(source.rawValue, systemImage: source.systemImage)
                         .font(.caption2)
                         .foregroundColor(.secondary)
@@ -229,8 +232,8 @@ struct InspectorView: View {
                 Text("—")
                     .font(.caption)
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func formatted(_ date: Date) -> String {

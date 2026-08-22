@@ -47,26 +47,50 @@ struct MetadataExtractor {
 
     // MARK: - Thumbnail generation
 
-    /// Generates a thumbnail using ImageIO's fast thumbnail path.
-    /// This never decodes the full image — works well even on RAW files.
-    /// Returns nil if the image cannot be read.
+    /// Generates a high-quality thumbnail using ImageIO.
+    /// Forces creation from the full image (not the embedded 160px EXIF thumb)
+    /// so grid cells are crisp on Retina. Respects EXIF orientation.
     static func loadThumbnail(
         for file: ImageFile,
-        maxDimension: CGFloat = 220
+        maxDimension: CGFloat = 1024
     ) -> NSImage? {
+        // Retina-aware: cell 148pt → 296px @2x, 444px @3x. Use 1024pt budget
+        // so inspector preview (180pt) and grid are both sharp, with headroom.
+        let scale: CGFloat = NSScreen.main?.backingScaleFactor ?? 2.0
+        let pixelSize = maxDimension * scale
+
+        // CRITICAL: Use Always (not IfAbsent) — otherwise ImageIO returns the
+        // embedded 160×120 EXIF thumbnail which looks blurry when scaled to 148pt.
         let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
-            kCGImageSourceCreateThumbnailWithTransform:     true,   // respect EXIF orientation
-            kCGImageSourceThumbnailMaxPixelSize:            maxDimension,
-            kCGImageSourceShouldCacheImmediately:           false
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform:   true,
+            kCGImageSourceThumbnailMaxPixelSize:          pixelSize,
+            kCGImageSourceShouldCacheImmediately:         true
         ]
         guard
             let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
             let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { return nil }
 
-        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width,
-                                                      height: cgImage.height))
+        // NSImage size is in points. Divide pixels by scale so SwiftUI renders
+        // at the correct Retina DPI instead of treating 1024px as 1024pt and
+        // downscaling with a blurry filter.
+        let pointSize = NSSize(width: CGFloat(cgImage.width) / scale,
+                               height: CGFloat(cgImage.height) / scale)
+        let nsImage = NSImage(cgImage: cgImage, size: pointSize)
+        nsImage.isTemplate = false
+        return nsImage
+    }
+
+    /// Loads the full-resolution image for the viewer. Returns nil on failure.
+    /// Uses ImageIO which respects orientation and handles RAW.
+    static func loadFullImage(for file: ImageFile) -> NSImage? {
+        guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
+              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            // Fallback to NSImage
+            return NSImage(contentsOf: file.url)
+        }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 
     // MARK: - Date formatters

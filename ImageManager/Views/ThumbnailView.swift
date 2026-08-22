@@ -9,7 +9,10 @@ struct ThumbnailView: View {
             if let image = file.thumbnail {
                 Image(nsImage: image)
                     .resizable()
+                    .interpolation(.high)
+                    .antialiased(true)
                     .aspectRatio(contentMode: .fill)
+                    .allowsHitTesting(false)
             } else {
                 placeholder
             }
